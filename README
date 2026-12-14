@@ -1,0 +1,104 @@
+# Local Storage Learning Lab
+
+A small, local-first lab for learning how browser `localStorage` works. It
+uses synthetic practice values, a page you control, and a separate local
+webhook receiver so you can see exactly what a browser sends.
+
+> **Practice only:** use fake values. This lab is not for collecting data from
+> other websites or sending credentials to external services.
+
+## Quick start
+
+Requires Node.js 18 or newer. No packages need to be installed.
+
+On a Linux desktop, run this from the project root to open two terminal
+windows and start both servers:
+
+```sh
+./start.sh
+```
+
+You can also open two terminals manually and run the commands separately:
+
+```sh
+npm run start:input
+```
+
+```sh
+npm run start:output
+```
+
+Open <http://127.0.0.1:3000>. Use the page's **Send values to local webhook**
+button, then check the output server's terminal for a timestamped feed of the
+received practice values. The page also shows a command for printing the
+configured values in the browser's DevTools Console.
+
+Stop each server with **Ctrl+C** in its terminal.
+
+## How the demo is connected
+
+```text
+subject/input/localstorage.json
+          │
+          ▼
+Input page and server ── sets practice values in this page's localStorage
+http://127.0.0.1:3000
+          │
+          ├── DevTools Console: print configured values
+          │
+          └── POST /webhook ──► Output receiver
+                               http://127.0.0.1:3001
+                               timestamped terminal feed
+```
+
+The output server validates the payload against the configured keys. It binds
+to the loopback interface and accepts browser requests only from the input
+page's origin. See [ARCHITECTURE.md](ARCHITECTURE.md) for request details and
+[SAFETY.md](SAFETY.md) for the lab's safety boundaries.
+
+## Practice values
+
+The input page sets values from [`subject/input/localstorage.json`](subject/input/localstorage.json)
+in the browser storage for `http://127.0.0.1:3000`. The included `token` and
+`uuid` are examples, not real credentials.
+
+To print the example values from the input page's DevTools Console:
+
+```js
+for (const key of ["token", "uuid"]) {
+  console.log(key, localStorage.getItem(key));
+}
+```
+
+To print values sent to the output receiver, look at the terminal running
+`npm run start:output`. The input page also displays the local `fetch()` example
+used by its button.
+
+If you change configured keys, restart **both** servers so the input page and
+receiver use the same allowlist, then reload the page.
+
+## Project files
+
+| Path | Purpose |
+| --- | --- |
+| [`subject/input/index.html`](subject/input/index.html) | Practice page, browser-console example, and local-send button |
+| [`subject/input/server.js`](subject/input/server.js) | Serves the page and configured practice values on port 3000 |
+| [`subject/input/localstorage.json`](subject/input/localstorage.json) | Synthetic key-value pairs used by the demo |
+| [`subject/input/favicon.png`](subject/input/favicon.png) | Page favicon |
+| [`subject/output/server.js`](subject/output/server.js) | Local webhook receiver and terminal feed on port 3001 |
+| [`start.sh`](start.sh) | Opens two terminal windows and starts both servers on Linux desktops |
+| [`ARCHITECTURE.md`](ARCHITECTURE.md) | Components, ports, and request flow |
+| [`SAFETY.md`](SAFETY.md) | Safe-use rules and limitations |
+| [`package.json`](package.json) | Shortcuts for starting both servers |
+
+## Troubleshooting
+
+- **Address already in use:** stop an older server with **Ctrl+C** before
+  starting another one on the same port.
+- **Webhook request fails:** make sure both servers are running and open the
+  page at exactly `http://127.0.0.1:3000` (not `localhost` or another port).
+- **A configured key is rejected:** restart both servers after changing
+  `subject/input/localstorage.json`.
+
+For browser storage, origin includes the protocol, hostname, and port. The
+storage for this local page is separate from storage on every other site.

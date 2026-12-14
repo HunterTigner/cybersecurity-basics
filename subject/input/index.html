@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Cybersecurity Attempt</title>
+    <link rel="icon" type="image/png" href="/favicon.png">
+    <style>
+      body {
+        background: #f0f0f2;
+        color: #333;
+        font: 16px/1.5 Arial, sans-serif;
+        margin: 0;
+        padding: 0;
+      }
+
+      main {
+        background: #fff;
+        border-radius: 0.5rem;
+        box-shadow: 2px 3px 7px 2px rgb(0 0 0 / 2%);
+        box-sizing: border-box;
+        margin: 5em auto;
+        max-width: 600px;
+        padding: 2em;
+        width: calc(100% - 2em);
+      }
+
+      h1 {
+        color: #222;
+        font-size: 1.5em;
+        margin-top: 0;
+      }
+
+      code {
+        background: #f4f4f4;
+        border-radius: 0.2rem;
+        color: #222;
+        font-family: monospace;
+        padding: 0.15em 0.3em;
+      }
+
+      pre {
+        background: #f4f4f4;
+        border-radius: 0.25rem;
+        overflow-x: auto;
+        padding: 1em;
+      }
+
+      pre code {
+        background: none;
+        padding: 0;
+      }
+
+      button {
+        background: #147d78;
+        border: 0;
+        border-radius: 0.3rem;
+        color: #fff;
+        cursor: pointer;
+        font: inherit;
+        padding: 0.6em 1em;
+      }
+
+      button:disabled {
+        cursor: not-allowed;
+        opacity: 0.6;
+      }
+
+      @media (max-width: 600px) {
+        main {
+          margin: 1em auto;
+          padding: 1.5em;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Local Storage Example</h1>
+      <p>
+        This is a simple example page for learning how to read a browser
+        <code>localStorage</code> value. The sample is stored only in your
+        browser for this local website.
+      </p>
+
+      <h2>Read a value</h2>
+      <ol>
+        <li>Open this page at <code>http://127.0.0.1:3000</code>.</li>
+        <li>Open Developer Tools and select the Console tab.</li>
+        <li>Make sure the console is using this page, then enter:</li>
+      </ol>
+      <p id="available-keys"></p>
+      <pre><code id="console-command"></code></pre>
+      <p id="config-help"></p>
+
+      <h2>Send practice values to a local webhook</h2>
+      <p>
+        This sends only configured practice values to the local output server
+        at <code>http://127.0.0.1:3001</code>. Its terminal shows what arrives;
+        nothing is sent to a third-party service.
+      </p>
+      <button id="send-webhook" type="button">Send values to local webhook</button>
+      <p id="webhook-status" role="status" aria-live="polite"></p>
+      <pre><code id="webhook-command"></code></pre>
+
+      <h2>Why this page?</h2>
+      <p>
+        A page can read storage only for its own origin. This demo lets you
+        practice on a local page you control; it cannot read storage belonging
+        to another website.
+      </p>
+    </main>
+
+    <script>
+      const configuredValues = __LOCALSTORAGE_CONFIG__;
+      const configuredKeys = Object.keys(configuredValues);
+      const managedKeysKey = "__localstorage_demo_managed_keys__";
+      const previousKeys = JSON.parse(localStorage.getItem(managedKeysKey) || "[]");
+
+      if (!Array.isArray(previousKeys) || !previousKeys.every((key) => typeof key === "string")) {
+        throw new TypeError("The demo's managed-key list in localStorage is invalid.");
+      }
+
+      const configuredKeySet = new Set(configuredKeys);
+      for (const key of previousKeys) {
+        if (!configuredKeySet.has(key)) {
+          localStorage.removeItem(key);
+        }
+      }
+
+      for (const [key, value] of Object.entries(configuredValues)) {
+        localStorage.setItem(key, value);
+      }
+      localStorage.setItem(managedKeysKey, JSON.stringify(configuredKeys));
+
+      const availableKeys = document.querySelector("#available-keys");
+      const consoleCommand = document.querySelector("#console-command");
+      const configHelp = document.querySelector("#config-help");
+      const webhookCommand = document.querySelector("#webhook-command");
+      const webhookButton = document.querySelector("#send-webhook");
+      const webhookStatus = document.querySelector("#webhook-status");
+
+      if (configuredKeys.length === 0) {
+        availableKeys.textContent = "No localStorage keys are configured.";
+        consoleCommand.textContent = "No keys to fetch.";
+        webhookCommand.textContent = "No keys to send.";
+        webhookButton.disabled = true;
+        configHelp.textContent =
+          "Add key-value pairs to subject/input/localstorage.json and restart both servers.";
+      } else {
+        const keyList = configuredKeys.join(", ");
+        const keyLabel = configuredKeys.length === 1 ? "key" : "keys";
+        availableKeys.textContent = `You can fetch these localStorage ${keyLabel}: ${keyList}.`;
+        consoleCommand.textContent = configuredKeys.length === 1
+          ? `console.log(localStorage.getItem(${JSON.stringify(configuredKeys[0])}));`
+          : `for (const key of ${JSON.stringify(configuredKeys)}) {\n  console.log(key, localStorage.getItem(key));\n}`;
+        webhookCommand.textContent =
+          `const keys = ${JSON.stringify(configuredKeys)};\n` +
+          `fetch("http://127.0.0.1:3001/webhook", {\n` +
+          `  method: "POST",\n` +
+          `  headers: { "Content-Type": "application/json" },\n` +
+          `  body: JSON.stringify(\n` +
+          `    Object.fromEntries(keys.map((key) => [key, localStorage.getItem(key)]))\n` +
+          `  )\n` +
+          `}).then((response) => {\n` +
+          `  if (!response.ok) throw new Error(\`Webhook returned \${response.status}\`);\n` +
+          `  return response.json();\n` +
+          `}).then(console.log);`;
+        configHelp.textContent =
+          "Change the key-value pairs in subject/input/localstorage.json, then restart both servers to apply changes.";
+      }
+
+      webhookButton.addEventListener("click", async () => {
+        webhookButton.disabled = true;
+        webhookStatus.textContent = "Sending practice values to the local server...";
+
+        try {
+          const values = Object.fromEntries(
+            configuredKeys.map((key) => [key, localStorage.getItem(key)]),
+          );
+          const response = await fetch("http://127.0.0.1:3001/webhook", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(values),
+          });
+          if (!response.ok) {
+            throw new Error(`Local webhook returned HTTP ${response.status}.`);
+          }
+
+          const result = await response.json();
+          if (result.ok !== true) {
+            throw new Error("The local webhook did not confirm the request.");
+          }
+          webhookStatus.textContent =
+            "Sent to the local webhook. Check the server terminal for the values.";
+        } catch (error) {
+          console.error("Could not send values to the local webhook:", error);
+          webhookStatus.textContent =
+            "Could not send values. Check the browser console and confirm the server is running.";
+        } finally {
+          webhookButton.disabled = configuredKeys.length === 0;
+        }
+      });
+    </script>
+  </body>
+</html>

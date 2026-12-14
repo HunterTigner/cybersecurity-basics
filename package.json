@@ -1,0 +1,10 @@
+{
+  "name": "local-storage-learning-lab",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A local-only browser localStorage learning demo",
+  "scripts": {
+    "start:input": "node subject/input/server.js",
+    "start:output": "node subject/output/server.js"
+  }
+}
